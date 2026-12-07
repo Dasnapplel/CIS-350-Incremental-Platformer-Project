@@ -2,6 +2,7 @@ import pygame
 import settings
 import math
 from player import Player
+from upgrades import get_asset_path
 
 class Camera():
     def __init__(self):
@@ -69,6 +70,10 @@ def main(player):
     portals = []
     spikes = []
     lavas = []
+
+    # sprite
+    METAL = pygame.image.load(get_asset_path("stone_andesite_smooth.png"))
+    metal_rect = METAL.get_rect()
 
     score = 0
     score_font = pygame.font.Font(None, 28)
@@ -167,7 +172,8 @@ def main(player):
             
         for platform in platforms:
             screen_rect = platform.move(-camera.camera_x, -camera.camera_y)
-            pygame.draw.rect(window, (0,0,0), screen_rect)
+            # pygame.draw.rect(window, (0,0,0), screen_rect)
+            window.blit(METAL, screen_rect)
 
         for lava in lavas:
             screen_lava = lava.move(-camera.camera_x, -camera.camera_y)
