@@ -1,6 +1,6 @@
 import pygame
 import settings
-import math
+import sys
 from player import Player
 from upgrades import get_asset_path
 
@@ -105,6 +105,8 @@ def main(player):
 
     # standard game logic
     running = True
+    game_over = False
+
     while running:
         dt = min(clock.tick(settings.FPS) / 1000, 0.05)
         camera.update_camera(player.player.x, player.player.y)
@@ -116,7 +118,8 @@ def main(player):
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                running = False
+                pygame.quit()
+                sys.exit()
 
             if event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_w, pygame.K_UP) and player.jumps > 0:
@@ -129,6 +132,9 @@ def main(player):
 
                 if event.key == pygame.K_ESCAPE:
                     running = False
+                
+                if event.key == pygame.K_t:
+                    return RunResult(score, True)
 
         # horiz movement
         # keeps track of the horizontal direction while dashing
