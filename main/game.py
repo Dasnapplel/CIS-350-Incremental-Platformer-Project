@@ -188,7 +188,8 @@ def main(player):
         for spike in spikes:
             screen_spike = spike.move(-camera.camera_x, -camera.camera_y)
             window.blit(SPIKE, screen_spike)
-    
+
+        # Player sprites
         player_screen_rect = player.player.move((-camera.camera_x), (-camera.camera_y))
         
         if player.direction_x == 0:
@@ -200,11 +201,13 @@ def main(player):
         elif player.direction_x == 1:
             window.blit(PLAYER_RIGHT, player_screen_rect)
 
+        # Score and Time Remaining
         score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
         window.blit(score_text, (10,10))
 
         left_ms = max(0, end_time - pygame.time.get_ticks())
         seconds = (left_ms + 999) // 1000
+
         if left_ms == 0:
             return RunResult(score, True)
         else:

@@ -24,14 +24,6 @@ class Player():
 
         self.vertical_velocity = 0
 
-    def get_inputs(self):
-        keys = pygame.key.get_pressed()
-        self.direction_x = (
-                        int(keys[pygame.K_d] or keys[pygame.K_RIGHT])
-                        - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
-                    )
-
-
     def jump(self):
         self.vertical_velocity = -self.jump_speed
         self.jumps -= 1
@@ -87,6 +79,3 @@ class Player():
 
                 self.position.y = self.player.y
                 self.vertical_velocity = 0
-
-    def update(self):
-        return 0
