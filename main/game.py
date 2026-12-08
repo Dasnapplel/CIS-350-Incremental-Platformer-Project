@@ -59,8 +59,8 @@ def main(player):
         [1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1],
         [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1],
         [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
-        [1, 0, 0, 0, 0, 0, 0, 2, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     ]
 
 
@@ -73,7 +73,16 @@ def main(player):
 
     # sprite
     METAL = pygame.image.load(get_asset_path("stone_andesite_smooth.png"))
-    metal_rect = METAL.get_rect()
+    COIN = pygame.image.load(get_asset_path("coin.png"))
+    SPIKE = pygame.image.load(get_asset_path("spike.png"))
+    LAVA = pygame.image.load(get_asset_path("lava.png"))
+    PORTAL = pygame.image.load(get_asset_path("portal.png"))
+
+    # player sprite
+
+    PLAYER_FRONT = pygame.image.load(get_asset_path("Player/playerfront.png"))
+    PLAYER_LEFT = pygame.image.load(get_asset_path("Player/playerleft.png"))
+    PLAYER_RIGHT = pygame.image.load(get_asset_path("Player/playerright.png"))    
 
     score = 0
     score_font = pygame.font.Font(None, 28)
@@ -153,38 +162,47 @@ def main(player):
 
         for spike in spikes:
             if player.player.colliderect(spike):
-                return RunResult((0), True) # Die from spike and lose all the money you gained that session
+                return RunResult((score // 2), True) # Die from spike and lose all the money you gained that session
 
         for lava in lavas:
             if player.player.colliderect(lava):
-                return RunResult((0), True) # Die from lava and lose all the money you gained.
+                return RunResult((score // 2), True) # Die from lava and lose all the money you gained.
         
         # draw the map and player
         window.fill(settings.BACKGROUND)
 
         for coin in coins:
             screen_coin = coin.move(-camera.camera_x, -camera.camera_y)
-            pygame.draw.rect(window, COIN_COLOR, screen_coin)
+            window.blit(COIN, screen_coin)
         
         for portal in portals:
             screen_portal = portal.move(-camera.camera_x, -camera.camera_y)
-            pygame.draw.rect(window, PORTAL_COLOR, screen_portal)
+            window.blit(PORTAL, screen_portal)
             
         for platform in platforms:
             screen_rect = platform.move(-camera.camera_x, -camera.camera_y)
-            # pygame.draw.rect(window, (0,0,0), screen_rect)
             window.blit(METAL, screen_rect)
 
         for lava in lavas:
             screen_lava = lava.move(-camera.camera_x, -camera.camera_y)
-            pygame.draw.rect(window, (255,0,0), screen_lava)
+            # pygame.draw.rect(window, (255,0,0), screen_lava)
+            window.blit(LAVA, screen_lava)
 
         for spike in spikes:
             screen_spike = spike.move(-camera.camera_x, -camera.camera_y)
-            pygame.draw.rect(window, (128,128,128), screen_spike)
+            # pygame.draw.rect(window, (128,128,128), screen_spike)
+            window.blit(SPIKE, screen_spike)
     
         player_screen_rect = player.player.move((-camera.camera_x), (-camera.camera_y))
-        pygame.draw.rect(window, (50,100,255), player_screen_rect)
+        
+        if player.direction_x == 0:
+            window.blit(PLAYER_FRONT, player_screen_rect)
+        
+        elif player.direction_x == -1:
+            window.blit(PLAYER_LEFT, player_screen_rect)
+        
+        elif player.direction_x == 1:
+            window.blit(PLAYER_RIGHT, player_screen_rect)
 
         score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
         window.blit(score_text, (10,10))
