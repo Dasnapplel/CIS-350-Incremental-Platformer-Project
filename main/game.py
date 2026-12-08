@@ -32,10 +32,8 @@ def main(player):
     tile_size = 50 # each tile is 50 pixels
 
     COIN_VALUE = 10
-    COIN_COLOR = (255,215,0)
-    PORTAL_COLOR = (160,60,220)
 
-    #0=empty,1=solid,2=coin,3=exit portal
+    #0=empty, 1=solid, 2=coin, 3=exit portal, 4=spikes, 5=lava
     level = [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
         [1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -185,12 +183,10 @@ def main(player):
 
         for lava in lavas:
             screen_lava = lava.move(-camera.camera_x, -camera.camera_y)
-            # pygame.draw.rect(window, (255,0,0), screen_lava)
             window.blit(LAVA, screen_lava)
 
         for spike in spikes:
             screen_spike = spike.move(-camera.camera_x, -camera.camera_y)
-            # pygame.draw.rect(window, (128,128,128), screen_spike)
             window.blit(SPIKE, screen_spike)
     
         player_screen_rect = player.player.move((-camera.camera_x), (-camera.camera_y))
