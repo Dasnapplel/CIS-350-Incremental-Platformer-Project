@@ -18,6 +18,40 @@ class RunResult: # this is to check whether the level was completed
         self.score = score
         self.completed = completed
 
+def GameOver(window, score, death):
+    # Fade
+    game_over_screen_fade = pygame.Surface((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
+    game_over_screen_fade.fill((0, 0, 0))
+    game_over_screen_fade.set_alpha(160)
+
+    font = pygame.font.SysFont(None, 48)
+
+    # Game Over Screen
+    window.blit(game_over_screen_fade, (0, 0))
+
+    rect = pygame.Rect(0, 0, (settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 3))
+    rect.center = ((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2))
+    pygame.draw.rect(window, "yellow", rect)
+
+    if death == False:
+        gameover = font.render("TIMES UP!", True, (0, 0, 0))
+    else:
+        gameover = font.render("YOU DIED IDIOT", True, (0, 0, 0))
+    
+    gameover_rect = gameover.get_rect(center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2.5)))
+
+    if score > settings.HIGH_SCORE:
+        finscore = font.render(f"!!NEW HIGH Score: {score}", True, (255, 0, 0))
+        settings.HIGH_SCORE = score
+    else:
+        finscore = font.render(f"Score: {score}", True, (255, 0, 0))
+    finscore_rect = finscore.get_rect(center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2)))
+
+    window.blit(gameover, gameover_rect)
+    window.blit(finscore, finscore_rect)
+
+    pygame.display.flip()
+
 def main(player):
     pygame.init()
 
@@ -82,6 +116,7 @@ def main(player):
     PLAYER_LEFT = pygame.image.load(get_asset_path("Player/playerleft.png"))
     PLAYER_RIGHT = pygame.image.load(get_asset_path("Player/playerright.png"))    
 
+    # Score
     score = 0
     score_font = pygame.font.Font(None, 28)
 
@@ -105,7 +140,6 @@ def main(player):
 
     # standard game logic
     running = True
-    game_over = False
 
     while running:
         dt = min(clock.tick(settings.FPS) / 1000, 0.05)
@@ -131,9 +165,13 @@ def main(player):
                     print("Dashed!")
 
                 if event.key == pygame.K_ESCAPE:
+                    GameOver(window, score, False)
+                    pygame.time.wait(5_000)
                     running = False
                 
                 if event.key == pygame.K_t:
+                    GameOver(window, score, False)
+                    pygame.time.wait(5_000)
                     return RunResult(score, True)
 
         # horiz movement
@@ -162,14 +200,20 @@ def main(player):
 
         for portal in portals:
             if player.player.colliderect(portal):
+                GameOver(window, score, False)
+                pygame.time.wait(5_000)    
                 return RunResult((score + 20), True) # Reach the portal and get 20 extra points, in the future implement bonuses on distance
 
         for spike in spikes:
             if player.player.colliderect(spike):
+                GameOver(window, score, True)
+                pygame.time.wait(5_000)
                 return RunResult((score // 2), True) # Die from spike and lose all the money you gained that session
 
         for lava in lavas:
             if player.player.colliderect(lava):
+                GameOver(window, score, True)
+                pygame.time.wait(5_000)
                 return RunResult((score // 2), True) # Die from lava and lose all the money you gained.
         
         # draw the map and player
@@ -215,6 +259,8 @@ def main(player):
         seconds = (left_ms + 999) // 1000
 
         if left_ms == 0:
+            GameOver(window, score, False)
+            pygame.time.wait(5_000)
             return RunResult(score, True)
         else:
             time = seconds
