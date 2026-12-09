@@ -118,5 +118,5 @@ def main_menu(upgrade_shop, player):
 
 if __name__ == "__main__":
     player = Player(pygame.Rect(150, 250, 30, 30))
-    upgrade_shop = upgrades.UpgradeWindow(0)
+    upgrade_shop = upgrades.UpgradeWindow(10000)
     main_menu(upgrade_shop, player)

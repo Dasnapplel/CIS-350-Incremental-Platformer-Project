@@ -17,6 +17,14 @@ class Player():
         self.dash_time = 0  # duration of the dash in seconds
         self.dash_speed = 4 * self.speed  # speed during the dash
         self.dash_offset = 0
+
+        self.can_attack = False
+        self.attack_cooldown = 0
+        self.attack_time = 0
+
+        self.can_block = False
+        self.block_cooldown = 0
+        self.block_time = 0
             
         self.max_jumps = 1
         self.jumps = 0

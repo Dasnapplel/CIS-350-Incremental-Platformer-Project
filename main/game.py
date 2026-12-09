@@ -13,6 +13,63 @@ class Camera():
         self.camera_x = player_x - (settings.WINDOW_WIDTH // 2)
         self.camera_y = player_y - (settings.WINDOW_HEIGHT // 2)
 
+class Ghost:
+    SPEED = 100
+
+    def __init__(self, rect):
+        self.rect = rect
+        self.position = pygame.Vector2(rect.topleft)
+        self.active = False
+
+    def update(self, player_rect, camera, dt):
+        screen_rect = self.rect.move(-camera.camera_x, -camera.camera_y)
+        screen_bounds = pygame.Rect(0, 0, settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT)
+        if not self.active and screen_rect.colliderect(screen_bounds):
+            self.active = True
+
+        if self.active:
+            direction = pygame.Vector2(player_rect.center) - self.rect.center
+            if direction.length_squared() > 0:
+                direction.scale_to_length(self.SPEED * dt)
+                self.position += direction
+                self.rect.topleft = (round(self.position.x), round(self.position.y))
+
+class CannonBall:
+    SPEED = 300
+    SIZE = 25
+
+    def __init__(self, x, y, direction):
+        self.rect = pygame.Rect(x, y, self.SIZE, self.SIZE)
+        self.position = pygame.Vector2(self.rect.topleft)
+        self.direction = direction
+
+    def update(self, dt):
+        self.position.x += self.direction * self.SPEED * dt
+        self.rect.x = round(self.position.x)
+
+class Cannon:
+    FIRE_INTERVAL = 1.5
+
+    def __init__(self, rect):
+        self.rect = rect
+        self.fire_cooldown = 0
+
+    def update(self, player_rect, camera, dt):
+        screen_rect = self.rect.move(-camera.camera_x, -camera.camera_y)
+        screen_bounds = pygame.Rect(0, 0, settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT)
+        if not screen_rect.colliderect(screen_bounds):
+            return None
+
+        self.fire_cooldown = max(0, self.fire_cooldown - dt)
+        if self.fire_cooldown > 0:
+            return None
+
+        direction = 1 if player_rect.centerx > self.rect.centerx else -1
+        self.fire_cooldown = self.FIRE_INTERVAL
+        ball_x = self.rect.right if direction > 0 else self.rect.left - CannonBall.SIZE
+        ball_y = self.rect.top + self.rect.height // 4 - CannonBall.SIZE // 2
+        return CannonBall(ball_x, ball_y, direction)
+
 class RunResult: # this is to check whether the level was completed
     def __init__(self, score, completed):
         self.score = score
@@ -50,7 +107,30 @@ def GameOver(window, score, death):
     window.blit(gameover, gameover_rect)
     window.blit(finscore, finscore_rect)
 
-    pygame.display.flip()
+    continue_rect = pygame.Rect(0, 0, 180, 50)
+    continue_rect.center = (settings.WINDOW_WIDTH // 2, settings.WINDOW_HEIGHT * 3 // 4)
+    continue_font = pygame.font.SysFont(None, 32)
+    continue_text = continue_font.render("Continue", True, (0, 0, 0))
+    continue_text_rect = continue_text.get_rect(center=continue_rect.center)
+    end_time = pygame.time.get_ticks() + 5_000
+    clock = pygame.time.Clock()
+
+    while pygame.time.get_ticks() < end_time:
+        button_color = "#b68f40" if continue_rect.collidepoint(pygame.mouse.get_pos()) else "yellow"
+        pygame.draw.rect(window, button_color, continue_rect)
+        window.blit(continue_text, continue_text_rect)
+        pygame.display.flip()
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.MOUSEBUTTONDOWN and continue_rect.collidepoint(event.pos):
+                return True
+
+        clock.tick(settings.FPS)
+
+    return False
 
 def main(player):
     pygame.init()
@@ -67,14 +147,14 @@ def main(player):
 
     COIN_VALUE = 10
 
-    #0=empty, 1=solid, 2=coin, 3=exit portal, 4=spikes, 5=lava
+    #0=empty, 1=solid, 2=coin, 3=exit portal, 4=spikes, 5=lava, 6=ghost, 7=cannon
     level = [
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0, 0, 0, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -84,6 +164,9 @@ def main(player):
         [1, 1, 1, 1, 1, 1, 1, 1, 5, 5, 5, 5, 5, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
         [1, 1, 1, 1, 1, 1, 1, 1, 5, 5, 5, 5, 5, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     ]
+    level[7][30] = 6
+    level[7][40] = 7
+    world_bounds = pygame.Rect(0, 0, len(level[0]) * tile_size, len(level) * tile_size)
 
 
     # convert solid tiles into rectangles
@@ -92,6 +175,9 @@ def main(player):
     portals = []
     spikes = []
     lavas = []
+    ghosts = []
+    cannons = []
+    cannon_balls = []
 
     # sprite
     METAL = pygame.image.load(get_asset_path("stone_andesite_smooth.png"))
@@ -99,6 +185,12 @@ def main(player):
     SPIKE = pygame.image.load(get_asset_path("spike.png"))
     LAVA = pygame.image.load(get_asset_path("lava.png"))
     PORTAL = pygame.image.load(get_asset_path("portal.png"))
+    GHOST = pygame.transform.scale(pygame.image.load(get_asset_path("ghost.png")), (tile_size, tile_size))
+    PLAYER_SPHERE = pygame.transform.scale(pygame.image.load(get_asset_path("sphere.webp")), player.player.size)
+    CANNON = pygame.transform.scale(pygame.image.load(get_asset_path("cannon.webp")), (tile_size, tile_size))
+    BLOCK = pygame.image.load(get_asset_path("block.webp"))
+    PLAYER_BLOCK = pygame.transform.scale(BLOCK, player.player.size)
+    CANNON_BALL = pygame.transform.scale(BLOCK, (CannonBall.SIZE, CannonBall.SIZE))
 
     # player sprite
 
@@ -127,7 +219,10 @@ def main(player):
                 spikes.append(tile)
             elif level[row][column] == 5:
                 lavas.append(tile)
-
+            elif level[row][column] == 6:
+                ghosts.append(Ghost(tile))
+            elif level[row][column] == 7:
+                cannons.append(Cannon(tile))
     # standard game logic
     running = True
 
@@ -136,6 +231,10 @@ def main(player):
         camera.update_camera(player.player.x, player.player.y)
 
         player.dash_cooldown -= dt
+        player.attack_cooldown -= dt
+        player.attack_time = max(0, player.attack_time - dt)
+        player.block_cooldown = max(0, player.block_cooldown - dt)
+        player.block_time = max(0, player.block_time - dt)
 
         player.direction()
         direction_x = player.direction_x
@@ -146,7 +245,7 @@ def main(player):
                 sys.exit()
 
             if event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_w, pygame.K_UP) and player.jumps > 0:
+                if event.key in (pygame.K_w, pygame.K_UP, pygame.K_SPACE) and player.jumps > 0:
                     player.jump()
 
                 if event.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and player.dash_cooldown <= 0 and direction_x != 0:
@@ -154,14 +253,22 @@ def main(player):
                     player.dash_time = 0.2
                     print("Dashed!")
 
+                if event.key == pygame.K_f and player.can_attack and player.attack_cooldown <= 0:
+                    player.attack_time = 0.25
+                    player.attack_cooldown = 1.0
+                    print("Attacked!")
+
+                if event.key == pygame.K_r and player.can_block and player.block_cooldown <= 0:
+                    player.block_time = 0.25
+                    player.block_cooldown = 1
+                    print("Blocked!")
+
                 if event.key == pygame.K_ESCAPE:
                     GameOver(window, score, False)
-                    pygame.time.wait(5_000)
                     running = False
                 
                 if event.key == pygame.K_t:
                     GameOver(window, score, False)
-                    pygame.time.wait(5_000)
                     return RunResult(score, True)
 
         # horiz movement
@@ -182,6 +289,34 @@ def main(player):
         player.apply_gravity(dt)
         player.vertical_collision(platforms)
 
+        for cannon in cannons:
+            cannon_ball = cannon.update(player.player, camera, dt)
+            if cannon_ball is not None:
+                cannon_balls.append(cannon_ball)
+
+        for cannon_ball in cannon_balls[:]:
+            cannon_ball.update(dt)
+            if player.player.colliderect(cannon_ball.rect):
+                cannon_balls.remove(cannon_ball)
+                if player.block_time <= 0:
+                    GameOver(window, score, True)
+                    return RunResult((score // 2), False)
+                continue
+            if not world_bounds.colliderect(cannon_ball.rect):
+                cannon_balls.remove(cannon_ball)
+
+        for ghost in ghosts[:]:
+            ghost.update(player.player, camera, dt)
+            if ghost.active and player.player.colliderect(ghost.rect):
+                if player.block_time > 0:
+                    continue
+                if player.attack_time > 0:
+                    ghosts.remove(ghost)
+                    score += 20
+                else:
+                    GameOver(window, score, True)
+                    return RunResult((score // 2), False)
+
         # remove collected coins so eaach awards points only once per run
         for coin in coins[:]:
             if player.player.colliderect(coin):
@@ -191,19 +326,16 @@ def main(player):
         for portal in portals:
             if player.player.colliderect(portal):
                 GameOver(window, score, False)
-                pygame.time.wait(5_000)    
                 return RunResult((score + 20), True) # Reach the portal and get 20 extra points, in the future implement bonuses on distance
 
         for spike in spikes:
             if player.player.colliderect(spike):
                 GameOver(window, score, True)
-                pygame.time.wait(5_000)
                 return RunResult((score // 2), False) # Die from spike and lose all the money you gained that session
 
         for lava in lavas:
             if player.player.colliderect(lava):
                 GameOver(window, score, True)
-                pygame.time.wait(5_000)
                 return RunResult((score // 2), False) # Die from lava and lose all the money you gained.
         
         # draw the map and player
@@ -232,7 +364,11 @@ def main(player):
         # Player sprites
         player_screen_rect = player.player.move((-camera.camera_x), (-camera.camera_y))
         
-        if player.direction_x == 0:
+        if player.block_time > 0:
+            window.blit(PLAYER_BLOCK, player_screen_rect)
+        elif player.attack_time > 0:
+            window.blit(PLAYER_SPHERE, player_screen_rect)
+        elif player.direction_x == 0:
             window.blit(PLAYER_FRONT, player_screen_rect)
         
         elif player.direction_x == -1:
@@ -240,6 +376,18 @@ def main(player):
         
         elif player.direction_x == 1:
             window.blit(PLAYER_RIGHT, player_screen_rect)
+
+        for ghost in ghosts:
+            screen_ghost = ghost.rect.move(-camera.camera_x, -camera.camera_y)
+            window.blit(GHOST, screen_ghost)
+
+        for cannon in cannons:
+            screen_cannon = cannon.rect.move(-camera.camera_x, -camera.camera_y)
+            window.blit(CANNON, screen_cannon)
+
+        for cannon_ball in cannon_balls:
+            screen_cannon_ball = cannon_ball.rect.move(-camera.camera_x, -camera.camera_y)
+            window.blit(CANNON_BALL, screen_cannon_ball)
 
         # Score and Time Remaining
         score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
@@ -250,7 +398,6 @@ def main(player):
 
         if left_ms == 0:
             GameOver(window, score, False)
-            pygame.time.wait(5_000)
             return RunResult(score, False)
         else:
             time = seconds
