@@ -1,9 +1,12 @@
+"""Actual game"""
+
 import sys
 import pygame
 
 import settings
 from player import Player
 from upgrades import get_asset_path
+
 
 class Camera():
     """Basic camera offset class"""
@@ -16,11 +19,13 @@ class Camera():
         self.camera_x = player_x - (settings.WINDOW_WIDTH // 2)
         self.camera_y = player_y - (settings.WINDOW_HEIGHT // 2)
 
+
 class RunResult:
     """This checks whether the level was completed"""
     def __init__(self, score, completed):
         self.score = score
         self.completed = completed
+
 
 def game_over(window, score, death):
     """Renders game over screen"""
@@ -59,10 +64,10 @@ def game_over(window, score, death):
 
     pygame.display.flip()
 
+
 def main(player):
     """Core game loop"""
     pygame.init()
-
 
     window = pygame.display.set_mode((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
     pygame.display.set_caption("cis350 incremental platformer")
@@ -71,11 +76,11 @@ def main(player):
     # Camera
     camera = Camera()
 
-    tile_size = 50 # each tile is 50 pixels
+    tile_size = 50  # each tile is 50 pixels
 
     COIN_VALUE = 10
 
-    #0=empty, 1=solid, 2=coin, 3=exit portal, 4=spikes, 5=lava
+    # 0=empty, 1=solid, 2=coin, 3=exit portal, 4=spikes, 5=lava
     level = [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
         [1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -103,7 +108,6 @@ def main(player):
         [1, 1, 1, 1, 1, 1, 1, 1, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     ]
 
-
     # convert solid tiles into rectangles
     platforms = []
     coins = []
@@ -122,13 +126,13 @@ def main(player):
 
     PLAYER_FRONT = pygame.image.load(get_asset_path("Player/playerfront.png"))
     PLAYER_LEFT = pygame.image.load(get_asset_path("Player/playerleft.png"))
-    PLAYER_RIGHT = pygame.image.load(get_asset_path("Player/playerright.png"))    
+    PLAYER_RIGHT = pygame.image.load(get_asset_path("Player/playerright.png"))
 
     # Score
     score = 0
     score_font = pygame.font.Font(None, 28)
 
-    end_time = pygame.time.get_ticks() + 20_000 # Time
+    end_time = pygame.time.get_ticks() + 20_000  # Time
     time_font = pygame.font.Font(None, 28)
 
     for row in range(len(level)):
@@ -176,7 +180,7 @@ def main(player):
                     game_over(window, score, False)
                     pygame.time.wait(5_000)
                     running = False
-                
+
                 if event.key == pygame.K_t:
                     game_over(window, score, False)
                     pygame.time.wait(5_000)
@@ -209,32 +213,32 @@ def main(player):
         for portal in portals:
             if player.player.colliderect(portal):
                 game_over(window, score, False)
-                pygame.time.wait(5_000)    
-                return RunResult((score + 20), True) # Reach the portal and get 20 extra points, in the future implement bonuses on distance
+                pygame.time.wait(5_000)
+                return RunResult((score + 20), True)  # Reach the portal and get 20 extra points, in the future implement bonuses on distance
 
         for spike in spikes:
             if player.player.colliderect(spike):
                 game_over(window, score, True)
                 pygame.time.wait(5_000)
-                return RunResult((score // 2), True) # Die from spike and lose all the money you gained that session
+                return RunResult((score // 2), True)  # Die from spike and lose all the money you gained that session
 
         for lava in lavas:
             if player.player.colliderect(lava):
                 game_over(window, score, True)
                 pygame.time.wait(5_000)
-                return RunResult((score // 2), True) # Die from lava and lose all the money you gained.
-        
+                return RunResult((score // 2), True)  # Die from lava and lose all the money you gained.
+
         # draw the map and player
         window.fill(settings.BACKGROUND)
 
         for coin in coins:
             screen_coin = coin.move(-camera.camera_x, -camera.camera_y)
             window.blit(COIN, screen_coin)
-        
+
         for portal in portals:
             screen_portal = portal.move(-camera.camera_x, -camera.camera_y)
             window.blit(PORTAL, screen_portal)
-            
+
         for platform in platforms:
             screen_rect = platform.move(-camera.camera_x, -camera.camera_y)
             window.blit(METAL, screen_rect)
@@ -249,19 +253,19 @@ def main(player):
 
         # Player sprites
         player_screen_rect = player.player.move((-camera.camera_x), (-camera.camera_y))
-        
+
         if player.direction_x == 0:
             window.blit(PLAYER_FRONT, player_screen_rect)
-        
+
         elif player.direction_x == -1:
             window.blit(PLAYER_LEFT, player_screen_rect)
-        
+
         elif player.direction_x == 1:
             window.blit(PLAYER_RIGHT, player_screen_rect)
 
         # Score and Time Remaining
         score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
-        window.blit(score_text, (10,10))
+        window.blit(score_text, (10, 10))
 
         left_ms = max(0, end_time - pygame.time.get_ticks())
         seconds = (left_ms + 999) // 1000
@@ -273,13 +277,13 @@ def main(player):
         else:
             time = seconds
 
-        time_text = time_font.render(f"Time: {time}", True,("#b68f40"))
-        window.blit(time_text, (10,30))
+        time_text = time_font.render(f"Time: {time}", True, ("#b68f40"))
+        window.blit(time_text, (10, 30))
         pygame.display.flip()
 
     return RunResult(score, False)
 
+
 if __name__ == "__main__":
     player = Player(pygame.Rect(75, 1100, 30, 30))
     main(player)
-

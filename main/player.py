@@ -1,7 +1,10 @@
-import pygame
+"""Player module"""
 import math
+import pygame
+
 
 class Player():
+    """Player character"""
     def __init__(self, player):
         self.player = player
         self.position = pygame.Vector2(player.topleft)
@@ -17,7 +20,7 @@ class Player():
         self.dash_time = 0  # duration of the dash in seconds
         self.dash_speed = 4 * self.speed  # speed during the dash
         self.dash_offset = 0
-            
+
         self.max_jumps = 1
         self.jumps = 0
         self.can_wall_jump = False
@@ -25,18 +28,20 @@ class Player():
         self.vertical_velocity = 0
 
     def jump(self):
+        """Jump"""
         self.vertical_velocity = -self.jump_speed
         self.jumps -= 1
         print("Jumped!")
 
     def dash(self, x, dt):
+        """Dash"""
         self.dash_offset = x * self.dash_speed * dt
         self.position.x += self.dash_offset
         self.dash_time -= dt
         self.vertical_velocity = 0
 
     def direction(self):
-        # Calculates the movement value of the direction the character is currently facing.
+        """Calculates the movement value of the direction the character is currently facing."""
         keys = pygame.key.get_pressed()
 
         faced_direction = (
@@ -46,14 +51,14 @@ class Player():
         self.direction_x = faced_direction
 
     def apply_gravity(self, dt):
+        """Applies gravity to player character"""
         self.vertical_velocity += self.gravity * dt
         self.vertical_velocity = min(self.vertical_velocity, self.max_fall_speed)
-        
         self.position.y += self.vertical_velocity * dt
-        
         self.player.y = math.ceil(self.position.y)
 
     def horizontal_collision(self, platforms):
+        """Calculates player horizontal collisions"""
         for platform in platforms:
             if self.player.colliderect(platform):
                 if self.direction_x > 0:
@@ -67,6 +72,7 @@ class Player():
                 self.position.x = self.player.x
 
     def vertical_collision(self, platforms):
+        """Calculates player vertical collisions"""
         for platform in platforms:
             if self.player.colliderect(platform):
                 if self.vertical_velocity > 0:

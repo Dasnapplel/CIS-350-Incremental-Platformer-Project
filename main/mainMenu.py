@@ -15,6 +15,7 @@ pygame.init()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 
+
 def load_gif_frames(filepath, target_size=None):
     """Load all frames of an animated GIF and convert them to Pygame surfaces."""
     pil_img = Image.open(filepath)
@@ -43,6 +44,7 @@ def get_font(size):
 
 
 def main_menu(upgrade_shop, player):
+    """Main Menu Screen"""
     pygame.display.set_caption("Menu")
     window = pygame.display.set_mode((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
     clock = pygame.time.Clock()
@@ -94,7 +96,7 @@ def main_menu(upgrade_shop, player):
         window.blit(MENU_TEXT, MENU_RECT)
 
         for button in [PLAY_BUTTON, UPGRADES_BUTTON]:
-            button.changeColor(MENU_MOUSE_POS)
+            button.change_color(MENU_MOUSE_POS)
             button.update(window)
 
         for event in pygame.event.get():
@@ -102,14 +104,14 @@ def main_menu(upgrade_shop, player):
                 pygame.quit()
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
-                if PLAY_BUTTON.checkForInput(MENU_MOUSE_POS):
+                if PLAY_BUTTON.check_input(MENU_MOUSE_POS):
                     player.position = pygame.Vector2(75, 1100)  # Reset player position for new run
                     result = game.main(player)
                     upgrade_shop.points += result.score
                     if result.completed:
                         upgrades.upgrade_shop_main(upgrade_shop, player)
 
-                if UPGRADES_BUTTON.checkForInput(MENU_MOUSE_POS):
+                if UPGRADES_BUTTON.check_input(MENU_MOUSE_POS):
                     upgrades.upgrade_shop_main(upgrade_shop, player)
 
         pygame.display.update()
