@@ -105,7 +105,7 @@ def main_menu(upgrade_shop, player):
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if PLAY_BUTTON.check_input(MENU_MOUSE_POS):
-                    player.position = pygame.Vector2(75, 1100)  # Reset player position for new run
+                    player.position = pygame.Vector2(150, 250)  # Reset player position for new run
                     result = game.main(player)
                     upgrade_shop.points += result.score
                     if result.completed:
@@ -119,6 +119,6 @@ def main_menu(upgrade_shop, player):
 
 
 if __name__ == "__main__":
-    player = Player(pygame.Rect(75, 1100, 30, 30))
-    upgrade_shop = upgrades.UpgradeWindow(0)
+    player = Player(pygame.Rect(150, 250, 30, 30))
+    upgrade_shop = upgrades.UpgradeWindow(10000)
     main_menu(upgrade_shop, player)
