@@ -1,4 +1,4 @@
-# This includes the settings of the game
+"""Module containing core game logic"""
 
 # Colors
 BACKGROUND = (255, 255, 255)

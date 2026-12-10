@@ -1,24 +1,29 @@
-import pygame
-import settings
 import sys
+import pygame
+
+import settings
 from player import Player
 from upgrades import get_asset_path
 
 class Camera():
+    """Basic camera offset class"""
     def __init__(self):
         self.camera_x = 0
         self.camera_y = 0
 
     def update_camera(self, player_x, player_y):
+        """Updates camera offset based on player position"""
         self.camera_x = player_x - (settings.WINDOW_WIDTH // 2)
         self.camera_y = player_y - (settings.WINDOW_HEIGHT // 2)
 
-class RunResult: # this is to check whether the level was completed
+class RunResult:
+    """This checks whether the level was completed"""
     def __init__(self, score, completed):
         self.score = score
         self.completed = completed
 
-def GameOver(window, score, death):
+def game_over(window, score, death):
+    """Renders game over screen"""
     # Fade
     game_over_screen_fade = pygame.Surface((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
     game_over_screen_fade.fill((0, 0, 0))
@@ -33,19 +38,21 @@ def GameOver(window, score, death):
     rect.center = ((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2))
     pygame.draw.rect(window, "yellow", rect)
 
-    if death == False:
+    if not death:
         gameover = font.render("TIMES UP!", True, (0, 0, 0))
     else:
         gameover = font.render("YOU DIED IDIOT", True, (0, 0, 0))
-    
-    gameover_rect = gameover.get_rect(center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2.5)))
+
+    gameover_rect = gameover.get_rect(
+        center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2.5)))
 
     if score > settings.HIGH_SCORE:
         finscore = font.render(f"!!NEW HIGH Score: {score}", True, (255, 0, 0))
         settings.HIGH_SCORE = score
     else:
         finscore = font.render(f"Score: {score}", True, (255, 0, 0))
-    finscore_rect = finscore.get_rect(center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2)))
+    finscore_rect = finscore.get_rect(
+        center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2)))
 
     window.blit(gameover, gameover_rect)
     window.blit(finscore, finscore_rect)
@@ -53,6 +60,7 @@ def GameOver(window, score, death):
     pygame.display.flip()
 
 def main(player):
+    """Core game loop"""
     pygame.init()
 
 
@@ -120,7 +128,7 @@ def main(player):
     score = 0
     score_font = pygame.font.Font(None, 28)
 
-    end_time = pygame.time.get_ticks() + 20_000 # Change the number to change how long it takes for time to run out
+    end_time = pygame.time.get_ticks() + 20_000 # Time
     time_font = pygame.font.Font(None, 28)
 
     for row in range(len(level)):
@@ -165,12 +173,12 @@ def main(player):
                     print("Dashed!")
 
                 if event.key == pygame.K_ESCAPE:
-                    GameOver(window, score, False)
+                    game_over(window, score, False)
                     pygame.time.wait(5_000)
                     running = False
                 
                 if event.key == pygame.K_t:
-                    GameOver(window, score, False)
+                    game_over(window, score, False)
                     pygame.time.wait(5_000)
                     return RunResult(score, True)
 
@@ -200,19 +208,19 @@ def main(player):
 
         for portal in portals:
             if player.player.colliderect(portal):
-                GameOver(window, score, False)
+                game_over(window, score, False)
                 pygame.time.wait(5_000)    
                 return RunResult((score + 20), True) # Reach the portal and get 20 extra points, in the future implement bonuses on distance
 
         for spike in spikes:
             if player.player.colliderect(spike):
-                GameOver(window, score, True)
+                game_over(window, score, True)
                 pygame.time.wait(5_000)
                 return RunResult((score // 2), True) # Die from spike and lose all the money you gained that session
 
         for lava in lavas:
             if player.player.colliderect(lava):
-                GameOver(window, score, True)
+                game_over(window, score, True)
                 pygame.time.wait(5_000)
                 return RunResult((score // 2), True) # Die from lava and lose all the money you gained.
         
@@ -259,7 +267,7 @@ def main(player):
         seconds = (left_ms + 999) // 1000
 
         if left_ms == 0:
-            GameOver(window, score, False)
+            game_over(window, score, False)
             pygame.time.wait(5_000)
             return RunResult(score, True)
         else:
