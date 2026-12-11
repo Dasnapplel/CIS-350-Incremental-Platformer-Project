@@ -15,10 +15,11 @@ game.Cannon .............. TestCannon
 game.CannonBall .......... TestCannonBall
 game.Camera .............. TestCamera
 game.RunResult ........... TestRunResult
-game.game_over ............ TestGameOverScreen
+game.game_over ........... TestGameOverScreen
 button.Button ............ TestButton
 upgrades.Upgrade ......... TestUpgrade
 upgrades.UpgradeWindow ... TestUpgradeWindow
+upgrades.load_gif_frames . TestUpgradesGifLoader
 mainMenu.load_gif_frames . TestMainMenuHelpers
 """
 import os
@@ -245,16 +246,42 @@ class TestCamera(unittest.TestCase):
         c.update_camera(1000, 700)
         self.assertEqual((c.camera_x, c.camera_y), (600, 400))
 
+    def test_camera_stops_at_the_left_and_top_edges_of_the_level(self):
+        c = game.Camera()
+        c.update_camera(100, 100, 5500, 700)
+        self.assertEqual((c.camera_x, c.camera_y), (0, 0))
+
+    def test_camera_stops_at_the_right_and_bottom_edges_of_the_level(self):
+        c = game.Camera()
+        c.update_camera(9000, 900, 5500, 700)
+        self.assertEqual((c.camera_x, c.camera_y), (5500 - 800, 700 - 600))
+
+    def test_camera_follows_the_player_inside_the_level(self):
+        c = game.Camera()
+        c.update_camera(2000, 400, 5500, 700)
+        self.assertEqual((c.camera_x, c.camera_y), (1600, 100))
+
+    def test_level_smaller_than_the_window_pins_the_camera_at_zero(self):
+        c = game.Camera()
+        c.update_camera(500, 500, 400, 300)
+        self.assertEqual((c.camera_x, c.camera_y), (0, 0))
+
 
 class TestRunResult(unittest.TestCase):
     def test_stores_score_and_completed_flag(self):
         r = game.RunResult(30, True)
         self.assertEqual((r.score, r.completed), (30, True))
 
+    def test_action_defaults_to_menu_and_can_be_set(self):
+        self.assertEqual(game.RunResult(0, False).action, "menu")
+        self.assertEqual(game.RunResult(0, False, action="restart").action, "restart")
 
-# ============================================================= GameOver()
+
+# ============================================================ game_over()
 class TestGameOverScreen(unittest.TestCase):
-    CONTINUE = (settings.WINDOW_WIDTH // 2, settings.WINDOW_HEIGHT * 3 // 4)
+    CENTER = (settings.WINDOW_WIDTH // 2, settings.WINDOW_HEIGHT // 2)
+    RESTART = (CENTER[0] - 105, CENTER[1] + 55)
+    SHOP = (CENTER[0] + 105, CENTER[1] + 55)
 
     def setUp(self):
         self.window = pygame.Surface((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
@@ -264,41 +291,46 @@ class TestGameOverScreen(unittest.TestCase):
         clock = mock.MagicMock()
         for p in (mock.patch("pygame.time.Clock", return_value=clock),
                   mock.patch("pygame.display.flip"),
-                  mock.patch("pygame.mouse.get_pos", return_value=self.CONTINUE)):
+                  mock.patch("pygame.mouse.get_pos", return_value=self.RESTART)):
             p.start()
             self.addCleanup(p.stop)
 
-    def _show(self, events, ticks, score=10, death=False):
-        with mock.patch("pygame.time.get_ticks", side_effect=ticks), \
-                mock.patch("pygame.event.get", side_effect=events):
+    @staticmethod
+    def _click(pos):
+        return pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1)
+
+    def _show(self, batches, score=10, death=False):
+        with mock.patch("pygame.event.get", side_effect=batches):
             return game.game_over(self.window, score, death)
 
-    def test_clicking_continue_returns_true(self):
-        click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=self.CONTINUE, button=1)
-        self.assertTrue(self._show([[click]], [0, 0, 0]))
+    def test_restart_button_returns_restart(self):
+        self.assertEqual(self._show([[self._click(self.RESTART)]]), "restart")
 
-    def test_clicking_elsewhere_does_not_continue(self):
-        miss = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(5, 5), button=1)
-        self.assertFalse(self._show([[miss]], [0, 0, 10_000]))
+    def test_upgrade_shop_button_returns_shop(self):
+        self.assertEqual(self._show([[self._click(self.SHOP)]]), "shop")
 
-    def test_screen_closes_itself_after_5_seconds(self):
-        self.assertFalse(self._show([[]], [0, 0, 5_000]))
+    def test_clicks_outside_the_buttons_are_ignored(self):
+        batches = [[self._click((5, 5))], [self._click(self.CENTER)], [self._click(self.SHOP)]]
+        self.assertEqual(self._show(batches), "shop")
+
+    def test_screen_stays_up_until_a_button_is_clicked(self):
+        batches = [[] for _ in range(50)] + [[self._click(self.RESTART)]]
+        self.assertEqual(self._show(batches), "restart")
 
     def test_quit_event_exits_the_program(self):
-        quit_ev = pygame.event.Event(pygame.QUIT)
         with mock.patch("pygame.quit"), self.assertRaises(SystemExit):
-            self._show([[quit_ev]], [0, 0, 0])
+            self._show([[pygame.event.Event(pygame.QUIT)]])
 
     def test_higher_score_becomes_the_new_high_score(self):
-        self._show([[]], [0, 0, 10_000], score=50)
+        self._show([[self._click(self.RESTART)]], score=50)
         self.assertEqual(settings.HIGH_SCORE, 50)
 
     def test_lower_score_leaves_the_high_score_alone(self):
         settings.HIGH_SCORE = 100
-        self._show([[]], [0, 0, 10_000], score=50)
+        self._show([[self._click(self.RESTART)]], score=50)
         self.assertEqual(settings.HIGH_SCORE, 100)
 
-    def test_death_and_time_up_show_different_titles(self):
+    def test_death_and_time_up_show_different_titles_and_the_score(self):
         titles = []
         real_sysfont = pygame.font.SysFont
 
@@ -311,10 +343,13 @@ class TestGameOverScreen(unittest.TestCase):
                 return self.f.render(text, *a, **k)
 
         with mock.patch("pygame.font.SysFont", SpyFont):
-            self._show([[]], [0, 0, 10_000], death=True)
-            self._show([[]], [0, 0, 10_000], death=False)
+            self._show([[self._click(self.RESTART)]], death=True)
+            self._show([[self._click(self.RESTART)]], death=False, score=0)
         self.assertIn("YOU DIED IDIOT", titles)
         self.assertIn("TIMES UP!", titles)
+        self.assertIn("Restart", titles)
+        self.assertIn("Upgrade Shop", titles)
+        self.assertIn("Score: 0", titles)
 
 
 # ==================================================================== Button
@@ -455,6 +490,43 @@ class TestUpgradeWindow(unittest.TestCase):
             self.shop.draw_upgrades(window)
         self.assertIn("MAX", rendered)
         self.assertIn("Upgrade Shop", rendered)
+
+
+# =================================================== upgrades.load_gif_frames
+class TestUpgradesGifLoader(unittest.TestCase):
+    def _make_gif(self, folder, frames=3, duration=120):
+        from PIL import Image
+        images = [Image.new("RGB", (8, 8), c) for c in ("red", "green", "blue")[:frames]]
+        path = os.path.join(folder, "t.gif")
+        images[0].save(path, save_all=True, append_images=images[1:], duration=duration, loop=0)
+        return path
+
+    def test_returns_every_frame_and_its_duration(self):
+        with tempfile.TemporaryDirectory() as folder:
+            surfaces, durations = upgrades.load_gif_frames(self._make_gif(folder))
+        self.assertEqual(len(surfaces), 3)
+        self.assertEqual(durations, [120, 120, 120])
+        self.assertEqual(surfaces[0].get_size(), (8, 8))
+
+    def test_scales_frames_to_the_target_size(self):
+        with tempfile.TemporaryDirectory() as folder:
+            surfaces, _ = upgrades.load_gif_frames(self._make_gif(folder), (32, 16))
+        self.assertEqual(surfaces[0].get_size(), (32, 16))
+
+    def test_second_load_of_the_same_file_comes_from_the_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self._make_gif(folder)
+            first = upgrades.load_gif_frames(path, (10, 10))
+            second = upgrades.load_gif_frames(path, (10, 10))
+            other_size = upgrades.load_gif_frames(path, (12, 12))
+        self.assertIs(first[0], second[0])             # the very same frame list
+        self.assertIsNot(first[0], other_size[0])
+
+    def test_works_before_a_display_exists(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch("pygame.display.get_surface", return_value=None):
+            surfaces, _ = upgrades.load_gif_frames(self._make_gif(folder), (6, 6))
+        self.assertEqual(len(surfaces), 3)
 
 
 # ======================================================== mainMenu helpers

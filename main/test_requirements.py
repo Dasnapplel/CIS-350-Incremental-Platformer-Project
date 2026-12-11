@@ -36,8 +36,8 @@ Req10 The game shall display the current score during a run and the total bank
       in the upgrade shop.
 Req11 The game shall purchase an upgrade, deduct its cost and apply its effect
       when the player clicks it and the bank is sufficient.
-Req12 The game shall end the run and return to the main menu when ESC is pressed,
-      so that the next run starts at the beginning.
+Req12 The game shall end the run when ESC is pressed, keep the score, and offer
+      Restart and Upgrade Shop buttons; every new run starts at the level start.
 Req13 The game shall end the level as completed, award a 20-point bonus and open
       the upgrade shop when the player touches the portal.  (The T key is a debug
       shortcut that also completes a run, without the bonus.)
@@ -90,7 +90,7 @@ import upgrades  # noqa: E402
 from player import Player  # noqa: E402
 
 TILE = 50
-START = (150, 250)      # where mainMenu puts the player at the start of a run
+START = (150, 250)      # where mainMenu puts the player (game.main() then resets it to (75, 500))
 GROUND_Y = 370          # player.y when standing on the first floor (top of floor = 400)
 SAFE_X = 3000           # long flat stretch of floor with no enemies nearby
 DT = 0.016              # fake clock: every frame is exactly 16 ms
@@ -145,7 +145,8 @@ class Run:
         return bool(calls) and bool(calls[-1][0][2])
 
 
-def run_game(player, frames=30, held=(), events=None, cannon_hits_on_frame=None):
+def run_game(player, frames=30, held=(), events=None, cannon_hits_on_frame=None,
+             reposition=True, game_over_choice=True):
     """
     Drive game.main(player) deterministically with no window, assets or real time.
 
@@ -155,6 +156,10 @@ def run_game(player, frames=30, held=(), events=None, cannon_hits_on_frame=None)
               callable f(frame_number, player, run) -> [keys]
     cannon_hits_on_frame - make the cannon fire a ball that lands on the player
               on that frame, so blocking can be tested precisely.
+    reposition - game.main() resets the player to the level start; by default the
+              harness then moves the player to where the test placed it.  Pass
+              False to observe the game's own reset.
+    game_over_choice - what the (mocked) game-over screen returns: "restart" / "shop".
     """
     run = Run()
     state = {"frame": -1}
@@ -170,10 +175,18 @@ def run_game(player, frames=30, held=(), events=None, cannon_hits_on_frame=None)
         return 0 if state["frame"] + 1 < frames else 10 ** 9
 
     orig_update = game.Camera.update_camera
+    start_x, start_y = player.player.x, player.player.y
+    first = {"frame": True}
 
-    def record(self, x, y):
+    def record(self, x, y, *rest):
+        # game.main() resets the player to the level start; put it where the test wants it
+        if first["frame"] and reposition:
+            first["frame"] = False
+            player.position = pygame.Vector2(start_x, start_y)
+            player.player.topleft = (start_x, start_y)
+            x, y = start_x, start_y
         run.positions.append((x, y))
-        return orig_update(self, x, y)
+        return orig_update(self, x, y, *rest)
 
     calls = {"n": -1}
 
@@ -192,9 +205,11 @@ def run_game(player, frames=30, held=(), events=None, cannon_hits_on_frame=None)
         mock.patch("pygame.time.get_ticks", side_effect=get_ticks),
         mock.patch("pygame.event.get", side_effect=event_get),
         mock.patch("pygame.key.get_pressed", return_value=FakeKeys(held)),
+        mock.patch.object(game, "load_gif_frames",
+                          return_value=([pygame.Surface((1280, 720))], [100])),
         mock.patch.object(game.Camera, "update_camera", new=record),
         mock.patch.object(game.Cannon, "update", new=cannon_update),
-        mock.patch.object(game, "game_over", return_value=True),
+        mock.patch.object(game, "game_over", return_value=game_over_choice),
     ]
     started = [p.start() for p in patches]
     try:
@@ -535,7 +550,6 @@ class TestUC05_BlockAttack(unittest.TestCase):
         run = run_game(self._blocker(), frames=12, events={1: [pygame.K_r]},
                        cannon_hits_on_frame=3)
         self.assertEqual(run.frames, 12)             # ran to the time limit
-        self.assertFalse(run.result.completed)
 
     def test_block_pressed_too_late_does_not_save_player(self):
         run = run_game(self._blocker(), frames=12, events={5: [pygame.K_r]},
@@ -841,8 +855,8 @@ class TestUC09_PurchaseUpgrade(unittest.TestCase):
 
 # ======================================================= UC-10 Restart level
 class TestUC10_RestartLevel(unittest.TestCase):
-    """ESC ends the current run (no penalty) and returns to the menu; the next run
-    starts with the player back at the start position."""
+    """ESC ends the current run (no penalty) and shows a game-over screen with
+    Restart and Upgrade Shop buttons.  Every run starts again at the level start."""
 
     def test_esc_ends_the_run_immediately(self):
         run = run_game(make_player(*START), frames=60, held={pygame.K_d},
@@ -857,7 +871,35 @@ class TestUC10_RestartLevel(unittest.TestCase):
     def test_esc_keeps_the_score_earned_so_far(self):
         run = run_game(make_player(800, 100), frames=60, events={5: [pygame.K_ESCAPE]})
         self.assertEqual(run.result.score, 10)       # no half-score penalty
+
+    def test_choosing_restart_reports_a_restart(self):
+        run = run_game(make_player(*START), frames=60, events={5: [pygame.K_ESCAPE]},
+                       game_over_choice="restart")
+        self.assertEqual(run.result.action, "restart")
         self.assertFalse(run.result.completed)
+
+    def test_choosing_upgrade_shop_reports_the_shop(self):
+        run = run_game(make_player(*START), frames=60, events={5: [pygame.K_ESCAPE]},
+                       game_over_choice="shop")
+        self.assertEqual(run.result.action, "shop")
+        self.assertTrue(run.result.completed)
+
+    def test_every_run_starts_at_the_level_start(self):
+        """game.main() puts the player back at (75, 500) however the last run ended."""
+        p = make_player(*START)
+        run_game(p, frames=60, held={pygame.K_d}, events={20: [pygame.K_ESCAPE]})
+        self.assertGreater(p.player.x, 75 + 40)           # it had walked away from the start
+        again = run_game(p, frames=4, reposition=False)
+        self.assertEqual(again.positions[0], (75, 500))
+
+    def test_run_state_is_reset_for_a_restart(self):
+        p = make_player(*START)
+        p.can_dash = True
+        p.dash_cooldown, p.dash_time, p.vertical_velocity = 0.4, 0.1, 300
+        run = run_game(p, frames=3, reposition=False)
+        self.assertEqual(run.positions[0], (75, 500))
+        self.assertEqual(p.dash_time, 0)                  # a dash in progress is cancelled
+        self.assertLessEqual(p.dash_cooldown, 0)          # and the cooldown is cleared
 
     def test_menu_puts_player_back_at_start_for_the_next_run(self):
         shop, player = make_shop(0), make_player()
@@ -870,14 +912,6 @@ class TestUC10_RestartLevel(unittest.TestCase):
 
         run_menu_once(shop, player, game_main=fake_main)
         self.assertEqual(seen["pos"], START)
-
-    def test_run_after_esc_starts_from_the_beginning_again(self):
-        p = make_player(*START)
-        run_game(p, frames=60, held={pygame.K_d}, events={20: [pygame.K_ESCAPE]})
-        self.assertGreater(p.player.x, START[0] + 40)     # it had walked away from the start
-        p.position = pygame.Vector2(*START)               # what mainMenu does on "Start Run"
-        again = run_game(p, frames=4)
-        self.assertAlmostEqual(again.xs[1], START[0], delta=5)
 
 
 # ================================================== UC-11 Trigger Level End
@@ -906,8 +940,14 @@ class TestUC11_TriggerLevelEnd(unittest.TestCase):
         self.assertFalse(run.died)
         self.assertEqual(run.game_over.call_count, 1)
 
-    def test_not_touching_the_portal_does_not_complete_the_run(self):
-        run = run_game(make_player(*START), frames=20)
+    def test_time_running_out_also_completes_the_run_with_the_score_so_far(self):
+        run = run_game(make_player(800, 100), frames=20)       # collects a coin, then time is up
+        self.assertTrue(run.result.completed)
+        self.assertEqual(run.result.score, 10)                  # no bonus, no penalty
+        self.assertFalse(run.died)
+
+    def test_dying_does_not_complete_the_run(self):
+        run = run_game(make_player(920, 250), frames=20)       # ghost kills the player
         self.assertFalse(run.result.completed)
 
     def test_completed_run_opens_the_upgrade_shop_and_banks_the_score(self):
