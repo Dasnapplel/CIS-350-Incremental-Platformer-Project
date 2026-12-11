@@ -277,6 +277,16 @@ class TestRunResult(unittest.TestCase):
         self.assertEqual(game.RunResult(0, False, action="restart").action, "restart")
 
 
+class TestDistancePoints(unittest.TestCase):
+    def test_awards_one_point_per_full_tile_of_progress(self):
+        self.assertEqual(game._distance_points(100, 149, 50), 0)
+        self.assertEqual(game._distance_points(100, 150, 50), 1)
+        self.assertEqual(game._distance_points(100, 200, 50), 2)
+
+    def test_progress_behind_the_start_does_not_award_points(self):
+        self.assertEqual(game._distance_points(100, 50, 50), 0)
+
+
 # ============================================================ game_over()
 class TestGameOverScreen(unittest.TestCase):
     CENTER = (settings.WINDOW_WIDTH // 2, settings.WINDOW_HEIGHT // 2)

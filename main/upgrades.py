@@ -50,7 +50,7 @@ class UpgradeWindow:
             pygame.image.load(get_asset_path("upgrade_shop.png")),
             (settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
         # Define the upgrades available in the shop as tuples of (name, cost, max_level)
-        self.upgrades = [("Speed Boost", 20, 5), ("Double Jump", 100, 1), ("Wall Jump", 110, 1), ("Dash", 120, 1), ("Attack", 100, 1), ("Block", 100, 1)]
+        self.upgrades = [("Speed Boost", 20, 5), ("Double Jump", 60, 1), ("Wall Jump", 80, 1), ("Dash", 120, 1), ("Attack", 100, 1), ("Block", 100, 1)]
         # planned upgrades: ("Extra Time", 50, 10)
         self.create_upgrade()
         self.back_button_image = pygame.transform.scale(

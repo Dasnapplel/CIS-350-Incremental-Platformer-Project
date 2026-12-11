@@ -334,7 +334,6 @@ class TestUC01_MoveCharacter(unittest.TestCase):
         run = run_game(p, frames=100, events={2: [pygame.K_w], 30: [pygame.K_w]})
         self.assertAlmostEqual(apex_rise(run), single, delta=5)
 
-
 # ========================================================= UC-02 Dash Forward
 class TestUC02_DashForward(unittest.TestCase):
     """Shift dashes ~4 blocks in the facing direction while moving; the 0.5 s
@@ -658,21 +657,25 @@ class TestUC07_CollectCurrency(unittest.TestCase):
 
     def test_touching_a_coin_adds_its_value_to_the_run_score(self):
         run = run_game(make_player(*self.COIN), frames=3)
-        self.assertEqual(run.result.score, 10)
+        distance_points = (self.COIN[0] - 75) // TILE
+        self.assertEqual(run.result.score, 10 + distance_points)
 
     def test_not_touching_a_coin_adds_nothing(self):
         run = run_game(make_player(*START), frames=5)
-        self.assertEqual(run.result.score, 0)
+        distance_points = (START[0] - 75) // TILE
+        self.assertEqual(run.result.score, distance_points)
 
     def test_coin_is_consumed_after_pickup(self):
         run = run_game(make_player(*self.COIN), frames=3)
-        self.assertEqual(run.result.score, 10)       # not 30 after 3 frames on it
+        distance_points = (self.COIN[0] - 75) // TILE
+        self.assertEqual(run.result.score, 10 + distance_points)  # coin is counted once
 
     def test_every_coin_in_the_level_is_worth_10(self):
         for pos in [(800, 100), (900, 100), (500, 250), (200, 350)]:
             with self.subTest(coin=pos):
                 run = run_game(make_player(*pos), frames=3)
-                self.assertEqual(run.result.score, 10)
+                distance_points = (pos[0] - 75) // TILE
+                self.assertEqual(run.result.score, 10 + distance_points)
 
     def test_bank_increases_by_collected_amount_after_the_run(self):
         """End-to-end through the main menu: bank (shop points) += run score."""
@@ -943,7 +946,7 @@ class TestUC11_TriggerLevelEnd(unittest.TestCase):
     def test_time_running_out_also_completes_the_run_with_the_score_so_far(self):
         run = run_game(make_player(800, 100), frames=20)       # collects a coin, then time is up
         self.assertTrue(run.result.completed)
-        self.assertEqual(run.result.score, 10)                  # no bonus, no penalty
+        self.assertEqual(run.result.score, 10 + (800 - 75) // TILE)
         self.assertFalse(run.died)
 
     def test_dying_does_not_complete_the_run(self):
@@ -964,7 +967,7 @@ class TestUC11_TriggerLevelEnd(unittest.TestCase):
     def test_T_debug_key_also_completes_the_run_with_the_score_so_far(self):
         run = run_game(make_player(800, 100), frames=60, events={3: [pygame.K_t]})
         self.assertTrue(run.result.completed)
-        self.assertEqual(run.result.score, 10)         # coin only, no portal bonus
+        self.assertEqual(run.result.score, 10 + (800 - 75) // TILE)
 
 
 if __name__ == "__main__":
