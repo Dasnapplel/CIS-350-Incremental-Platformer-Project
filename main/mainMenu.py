@@ -14,7 +14,7 @@ pygame.init()
 # Setup paths relative to this script file so it runs reliably from anywhere
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-
+MUSIC_DIR = os.path.join(BASE_DIR, "music")
 
 def load_gif_frames(filepath, target_size=None):
     """Load all frames of an animated GIF and convert them to Pygame surfaces."""
@@ -59,9 +59,9 @@ def main_menu(upgrade_shop, player):
     center_x = settings.WINDOW_WIDTH // 2
 
     # Title text
-    menu_font = get_font(100)
-    MENU_TEXT = menu_font.render("NEOPTIMIZER", True, "#b68f40")
-    MENU_RECT = MENU_TEXT.get_rect(center=(center_x, 100))
+    MENU_TEXT = pygame.image.load(os.path.join(ASSETS_DIR, "neoptimizertitle.png"))
+    MENU_TEXT = pygame.transform.scale(MENU_TEXT, (450, 150))
+    MENU_RECT = MENU_TEXT.get_rect(center=(center_x, 120))
 
     # Load button images once outside the loop for performance
     # Note: assets/upgradesButton.svg has 'Start Run' graphic, assets/PlayButton.svg has 'Upgrades' graphic

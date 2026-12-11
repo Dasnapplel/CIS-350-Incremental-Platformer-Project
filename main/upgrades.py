@@ -127,6 +127,7 @@ def upgrade_shop_main(UpgradeWindow, player):
     upgrade_shop = UpgradeWindow
     window = pygame.display.set_mode((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
     pygame.display.flip()
+
     running = True
     while running:
         for event in pygame.event.get():
