@@ -14,7 +14,6 @@ pygame.init()
 # Setup paths relative to this script file so it runs reliably from anywhere
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-MUSIC_DIR = os.path.join(BASE_DIR, "music")
 
 def load_gif_frames(filepath, target_size=None):
     """Load all frames of an animated GIF and convert them to Pygame surfaces."""
