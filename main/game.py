@@ -20,6 +20,7 @@ class Camera():
         self.camera_y = player_y - (settings.WINDOW_HEIGHT // 2)
 
 class Ghost:
+    """Ghost enemy class"""
     SPEED = 100
 
     def __init__(self, rect):
@@ -28,6 +29,7 @@ class Ghost:
         self.active = False
 
     def update(self, player_rect, camera, dt):
+        """Updates ghost position based on player position"""
         screen_rect = self.rect.move(-camera.camera_x, -camera.camera_y)
         screen_bounds = pygame.Rect(0, 0, settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT)
         if not self.active and screen_rect.colliderect(screen_bounds):
@@ -41,6 +43,7 @@ class Ghost:
                 self.rect.topleft = (round(self.position.x), round(self.position.y))
 
 class CannonBall:
+    """CannonBall projectile class"""
     SPEED = 300
     SIZE = 25
 
@@ -50,10 +53,12 @@ class CannonBall:
         self.direction = direction
 
     def update(self, dt):
+        """Updates cannonball position"""
         self.position.x += self.direction * self.SPEED * dt
         self.rect.x = round(self.position.x)
 
 class Cannon:
+    """Canon enemy class"""
     FIRE_INTERVAL = 1.5
 
     def __init__(self, rect):
@@ -61,6 +66,7 @@ class Cannon:
         self.fire_cooldown = 0
 
     def update(self, player_rect, camera, dt):
+        """Calculates where the CannonBall fires"""
         screen_rect = self.rect.move(-camera.camera_x, -camera.camera_y)
         screen_bounds = pygame.Rect(0, 0, settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT)
         if not screen_rect.colliderect(screen_bounds):
@@ -76,7 +82,8 @@ class Cannon:
         ball_y = self.rect.top + self.rect.height // 4 - CannonBall.SIZE // 2
         return CannonBall(ball_x, ball_y, direction)
 
-class RunResult: # this is to check whether the level was completed
+class RunResult:
+    """This class is to check whether the level was completed"""
     def __init__(self, score, completed):
         self.score = score
         self.completed = completed
