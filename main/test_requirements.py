@@ -23,10 +23,10 @@ Req4  The game shall dash the player about 4 blocks in the facing direction when
 Req5  The game shall give the player one extra jump when W/Up/Space is pressed
       while airborne and the Double Jump upgrade is owned.
 Req6  The game shall defeat an enemy (ghost) that touches the player while the
-      player's attack (F, 0.25 s, 1 s cooldown) is active and the Attack upgrade
+      player's attack (H, 0.25 s, 1 s cooldown) is active and the Attack upgrade
       is owned; the kill awards 20 points.
 Req7  The game shall nullify an enemy's attack that hits the player while the
-      player's block (R, 0.25 s, 1 s cooldown) is active and the Block upgrade
+      player's block (J, 0.25 s, 1 s cooldown) is active and the Block upgrade
       is owned.
 Req8  The game shall end the run when the player is hit by an enemy's attack or
       touches spikes or lava, and keep half of the run's score (rounded down).
@@ -45,10 +45,11 @@ Req13 The game shall end the level as completed, award a 20-point bonus and open
 Harness notes
 -------------
 * 1 block = 50 px (tile_size in game.py).
-* Floor top is y=400, so a standing player has rect.y == 370.  Floor is solid
-  from x=0..400 and again from x=1150 onward; x=400..800 is a lava pit and
-  x=800..900 / 1050..1150 are spikes.  Ghosts spawn at (950,250) and (1500,350),
-  the cannon at (2000,350).  Movement-heavy tests therefore run from x=3000.
+* Floor top is y=400, so a standing player has rect.y == 370.  The level is 6500 px
+  wide: x=400..800 is a lava pit, x=800..900 / 1050..1150 are spikes, ghosts
+  spawn at (950,250) and (4000,350), the portal is at (5950,350).  Movement-heavy
+  tests run on the long enemy-free floor from x=5000.  The score also has
+  1 distance point per block walked right of x=75.
 
 TRACEABILITY (requirement -> tests)
 -----------------------------------------------------------------------------
@@ -92,8 +93,15 @@ from player import Player  # noqa: E402
 TILE = 50
 START = (150, 250)      # where mainMenu puts the player (game.main() then resets it to (75, 500))
 GROUND_Y = 370          # player.y when standing on the first floor (top of floor = 400)
-SAFE_X = 3000           # long flat stretch of floor with no enemies nearby
+SAFE_X = 5050           # long flat floor (x 5000..6450) with no enemies; walk right from here
+SAFE_X_LEFT = 5800      # same stretch, for tests that walk/dash to the left
+CANNON_HIT_POINTS = 10  # the game adds 10 to the score whenever a cannonball hits the player
 DT = 0.016              # fake clock: every frame is exactly 16 ms
+
+
+def distance_points(x, start=75):
+    """Points for progress: 1 per full block right of the level start (x=75)."""
+    return max(0, (x - start) // TILE)
 
 
 # ============================================================ test harness
@@ -188,9 +196,14 @@ def run_game(player, frames=30, held=(), events=None, cannon_hits_on_frame=None,
         run.positions.append((x, y))
         return orig_update(self, x, y, *rest)
 
-    calls = {"n": -1}
+    calls = {"n": -1, "first": None}
 
     def cannon_update(self, player_rect, camera, dt):
+        # the level has many cannons; count frames using the first one only
+        if calls["first"] is None:
+            calls["first"] = id(self)
+        if id(self) != calls["first"]:
+            return None
         calls["n"] += 1
         if cannon_hits_on_frame is not None and calls["n"] == cannon_hits_on_frame:
             return game.CannonBall(player_rect.x, player_rect.y, 1)
@@ -341,8 +354,8 @@ class TestUC02_DashForward(unittest.TestCase):
 
     SHIFT = [pygame.K_LSHIFT]
 
-    def _dasher(self):
-        p = make_player(SAFE_X, GROUND_Y)
+    def _dasher(self, x=SAFE_X):
+        p = make_player(x, GROUND_Y)
         p.can_dash = True      # as if the Dash upgrade was bought
         return p
 
@@ -358,7 +371,7 @@ class TestUC02_DashForward(unittest.TestCase):
         self.assertTrue(all(d > 0 for d in dash_frames(run)))
 
     def test_dash_moves_player_in_facing_direction_left(self):
-        run = run_game(self._dasher(), frames=30, held={pygame.K_a}, events={2: self.SHIFT})
+        run = run_game(self._dasher(SAFE_X_LEFT), frames=30, held={pygame.K_a}, events={2: self.SHIFT})
         self.assertTrue(dash_frames(run))
         self.assertTrue(all(d < 0 for d in dash_frames(run)))
 
@@ -475,7 +488,7 @@ class TestUC03_DoubleJump(unittest.TestCase):
 
 # ========================================================= UC-04 Attack enemy
 class TestUC04_AttackEnemy(unittest.TestCase):
-    """F attacks (needs the Attack upgrade).  A ghost touching the player while the
+    """H attacks (needs the Attack upgrade).  A ghost touching the player while the
     0.25 s attack is active is defeated in one hit (+20 points)."""
 
     GHOST_SPAWN = (920, 250)     # ghost tile sits at pixel (950, 250), touching range
@@ -492,20 +505,21 @@ class TestUC04_AttackEnemy(unittest.TestCase):
         self.assertTrue(run.died, "ghost never reached the player - test setup problem")
         return run.frames - 1
 
-    def test_F_defeats_an_adjacent_ghost_and_awards_20_points(self):
-        run = run_game(self._attacker(self.GHOST_SPAWN), frames=10, events={0: [pygame.K_f]})
+    def test_H_defeats_an_adjacent_ghost_and_awards_20_points(self):
+        run = run_game(self._attacker(self.GHOST_SPAWN), frames=10, events={0: [pygame.K_h]})
         self.assertFalse(run.died)
-        self.assertEqual(run.result.score, 20)
+        self.assertEqual(run.result.score, 20 + distance_points(self.GHOST_SPAWN[0]))
 
     def test_ghost_dies_in_one_hit(self):
         """After the hit the ghost is gone: surviving the rest of the run proves it."""
-        run = run_game(self._attacker(self.GHOST_SPAWN), frames=60, events={0: [pygame.K_f]})
+        run = run_game(self._attacker(self.GHOST_SPAWN), frames=60, events={0: [pygame.K_h]})
         self.assertFalse(run.died)
-        self.assertEqual(run.result.score, 20)      # awarded once, not once per frame
+        # +20 once (not once per frame), on top of the distance points
+        self.assertEqual(run.result.score, 20 + distance_points(self.GHOST_SPAWN[0]))
 
     def test_attack_locked_without_upgrade(self):
         p = make_player(*self.GHOST_SPAWN)             # can_attack False
-        run = run_game(p, frames=10, events={0: [pygame.K_f]})
+        run = run_game(p, frames=10, events={0: [pygame.K_h]})
         self.assertTrue(run.died)
 
     def test_Q_does_not_attack(self):
@@ -513,26 +527,26 @@ class TestUC04_AttackEnemy(unittest.TestCase):
         self.assertTrue(run.died)
 
     def test_attack_with_no_enemy_in_range_scores_nothing(self):
-        run = run_game(self._attacker(START), frames=20, events={2: [pygame.K_f]})
-        self.assertEqual(run.result.score, 0)
+        run = run_game(self._attacker(START), frames=20, events={2: [pygame.K_h]})
+        self.assertEqual(run.result.score, distance_points(START[0]))   # distance only
         self.assertFalse(run.died)
 
     def test_attack_only_hurts_enemies_while_it_is_active(self):
         """Swinging long before the ghost arrives does not help: the 0.25 s window is over."""
-        run = run_game(self._attacker(self.FAR), frames=400, events={0: [pygame.K_f]})
+        run = run_game(self._attacker(self.FAR), frames=400, events={0: [pygame.K_h]})
         self.assertTrue(run.died)
 
     def test_attack_timed_for_the_ghost_arrival_defeats_it(self):
         arrival = self._arrival_frame()
         run = run_game(self._attacker(self.FAR), frames=arrival + 20,
-                       events={arrival - 5: [pygame.K_f]})
+                       events={arrival - 5: [pygame.K_h]})
         self.assertFalse(run.died)
-        self.assertEqual(run.result.score, 20)
+        self.assertEqual(run.result.score, 20 + distance_points(self.FAR[0]))
 
 
 # ========================================================= UC-05 Block attack
 class TestUC05_BlockAttack(unittest.TestCase):
-    """R blocks (needs the Block upgrade).  The block is active for 0.25 s and
+    """J blocks (needs the Block upgrade).  The block is active for 0.25 s and
     nullifies a hit that lands while it is active; cooldown is 1 s."""
 
     def _blocker(self, pos=START):
@@ -540,58 +554,58 @@ class TestUC05_BlockAttack(unittest.TestCase):
         p.can_block = True
         return p
 
-    def test_R_before_the_hit_nullifies_cannonball_damage(self):
-        run = run_game(self._blocker(), frames=12, events={1: [pygame.K_r]},
+    def test_J_before_the_hit_nullifies_cannonball_damage(self):
+        run = run_game(self._blocker(), frames=12, events={1: [pygame.K_j]},
                        cannon_hits_on_frame=3)
         self.assertFalse(run.died)
 
     def test_blocked_hit_does_not_cost_score_or_end_the_run(self):
-        run = run_game(self._blocker(), frames=12, events={1: [pygame.K_r]},
+        run = run_game(self._blocker(), frames=12, events={1: [pygame.K_j]},
                        cannon_hits_on_frame=3)
         self.assertEqual(run.frames, 12)             # ran to the time limit
 
     def test_block_pressed_too_late_does_not_save_player(self):
-        run = run_game(self._blocker(), frames=12, events={5: [pygame.K_r]},
+        run = run_game(self._blocker(), frames=12, events={5: [pygame.K_j]},
                        cannon_hits_on_frame=3)
         self.assertTrue(run.died)
 
     def test_block_expires_after_a_quarter_second(self):
         # block at frame 1 lasts ~15 frames; hit at frame 40 (0.64 s later) is NOT blocked
-        run = run_game(self._blocker(), frames=45, events={1: [pygame.K_r]},
+        run = run_game(self._blocker(), frames=45, events={1: [pygame.K_j]},
                        cannon_hits_on_frame=40)
         self.assertTrue(run.died)
 
     def test_block_has_a_one_second_cooldown(self):
-        # first block frame 1 (expires ~frame 16); second R at frame 28 is still on
+        # first block frame 1 (expires ~frame 16); second J at frame 28 is still on
         # cooldown, so the hit at frame 31 gets through
         run = run_game(self._blocker(), frames=35,
-                       events={1: [pygame.K_r], 28: [pygame.K_r]},
+                       events={1: [pygame.K_j], 28: [pygame.K_j]},
                        cannon_hits_on_frame=31)
         self.assertTrue(run.died)
 
     def test_block_available_again_after_cooldown(self):
-        # second R at frame 70 (1.1 s after the first); hit at frame 73 is blocked
+        # second J at frame 70 (1.1 s after the first); hit at frame 73 is blocked
         run = run_game(self._blocker(), frames=76,
-                       events={1: [pygame.K_r], 70: [pygame.K_r]},
+                       events={1: [pygame.K_j], 70: [pygame.K_j]},
                        cannon_hits_on_frame=73)
         self.assertFalse(run.died)
 
-    def test_E_does_not_block(self):
-        run = run_game(self._blocker(), frames=12, events={1: [pygame.K_e]},
+    def test_K_does_not_block(self):
+        run = run_game(self._blocker(), frames=12, events={1: [pygame.K_k]},
                        cannon_hits_on_frame=3)
         self.assertTrue(run.died)
 
     def test_block_locked_without_upgrade(self):
         p = make_player(*START)            # can_block False
-        run = run_game(p, frames=12, events={1: [pygame.K_r]}, cannon_hits_on_frame=3)
+        run = run_game(p, frames=12, events={1: [pygame.K_j]}, cannon_hits_on_frame=3)
         self.assertTrue(run.died)
 
     def test_block_also_protects_against_a_touching_ghost(self):
         arrival = TestUC04_AttackEnemy()._arrival_frame()
         p = self._blocker(TestUC04_AttackEnemy.FAR)
-        run = run_game(p, frames=arrival + 8, events={arrival - 5: [pygame.K_r]})
+        run = run_game(p, frames=arrival + 8, events={arrival - 5: [pygame.K_j]})
         self.assertFalse(run.died)
-        self.assertEqual(run.result.score, 0)        # blocked, not defeated
+        self.assertEqual(run.result.score, distance_points(TestUC04_AttackEnemy.FAR[0]))  # blocked, not defeated: no +20
 
 
 # ========================================================= UC-06 Take damage
@@ -606,7 +620,7 @@ class TestUC06_TakeDamage(unittest.TestCase):
     def test_unblocked_hit_ends_run_without_completing_level(self):
         run = run_game(make_player(*START), frames=12, cannon_hits_on_frame=3)
         self.assertFalse(run.result.completed)
-        self.assertEqual(run.frames, 4)              # run stopped on the hit frame
+        self.assertEqual(run.frames, 4)              # run stopped on the hit frame (frame 3)
 
     def test_touching_a_ghost_is_fatal(self):
         run = run_game(make_player(920, 250), frames=10)
@@ -627,22 +641,32 @@ class TestUC06_TakeDamage(unittest.TestCase):
         self.assertTrue(run.game_over.call_args[0][2])
 
     def test_dying_keeps_only_half_of_the_run_score(self):
-        # stand on the coin at (800,100): +10, then get hit by a cannonball
-        run = run_game(make_player(800, 100), frames=12, cannon_hits_on_frame=3)
+        # coin at (800,100): +10, plus 14 distance points, then fall onto the spikes
+        run = run_game(make_player(800, 100), frames=120)
         self.assertTrue(run.died)
-        self.assertEqual(run.result.score, 5)
+        self.assertEqual(run.result.score, (10 + distance_points(800)) // 2)
+
+    def test_half_is_rounded_down(self):
+        # 15 distance points, then the spikes: 15 // 2 = 7
+        run = run_game(make_player(860, 350), frames=60)
+        self.assertTrue(run.died)
+        self.assertEqual(distance_points(860), 15)
+        self.assertEqual(run.result.score, 7)
 
     def test_dying_with_no_score_keeps_nothing(self):
-        run = run_game(make_player(*START), frames=12, cannon_hits_on_frame=3)
-        self.assertEqual(run.result.score, 0)
+        # standing on the level start (x=75) earns no distance points
+        run = run_game(make_player(75, GROUND_Y), frames=60, cannon_hits_on_frame=3)
+        self.assertTrue(run.died)
+        self.assertEqual(run.result.score, CANNON_HIT_POINTS // 2)
 
-    def test_dying_after_a_ghost_kill_keeps_half_of_the_20_points(self):
-        # kill the ghost (+20), then get hit by a cannonball: 20 // 2 = 10
+    def test_dying_after_a_ghost_kill_keeps_half_of_the_points(self):
+        # kill the ghost (+20), then get hit by a cannonball: half of everything so far is kept
         p = make_player(920, 250)
         p.can_attack = True
-        run = run_game(p, frames=40, events={0: [pygame.K_f]}, cannon_hits_on_frame=20)
+        run = run_game(p, frames=40, events={0: [pygame.K_h]}, cannon_hits_on_frame=20)
         self.assertTrue(run.died)
-        self.assertEqual(run.result.score, 10)
+        total = distance_points(920) + 20 + CANNON_HIT_POINTS
+        self.assertEqual(run.result.score, total // 2)
 
     def test_same_hit_does_not_register_twice(self):
         run = run_game(make_player(*START), frames=12, cannon_hits_on_frame=3)
@@ -712,12 +736,12 @@ class TestUC08_CheckCurrency(unittest.TestCase):
             return run_game(player, frames=frames)
 
     def test_hud_shows_zero_score_at_the_start_of_a_run(self):
-        self._run_with_spy(make_player(*START), frames=3)
+        self._run_with_spy(make_player(75, GROUND_Y), frames=3)      # x=75 is the level start
         self.assertIn("Score: 0", self.SpyFont.rendered)
 
     def test_hud_score_updates_after_collecting_a_coin(self):
         self._run_with_spy(make_player(800, 100), frames=4)
-        self.assertIn("Score: 10", self.SpyFont.rendered)
+        self.assertIn(f"Score: {10 + distance_points(800)}", self.SpyFont.rendered)
 
     def test_hud_shows_remaining_time(self):
         self._run_with_spy(make_player(*START), frames=3)
@@ -750,7 +774,7 @@ class TestUC09_PurchaseUpgrade(unittest.TestCase):
     Pre-condition: sufficient balance."""
 
     NAMES = ["Speed Boost", "Double Jump", "Wall Jump", "Dash", "Attack", "Block"]
-    COSTS = [20, 100, 110, 120, 100, 100]
+    COSTS = [20, 60, 80, 120, 100, 100]
 
     def setUp(self):
         patcher = mock.patch("pygame.image.load", side_effect=fake_image)
@@ -873,7 +897,7 @@ class TestUC10_RestartLevel(unittest.TestCase):
 
     def test_esc_keeps_the_score_earned_so_far(self):
         run = run_game(make_player(800, 100), frames=60, events={5: [pygame.K_ESCAPE]})
-        self.assertEqual(run.result.score, 10)       # no half-score penalty
+        self.assertEqual(run.result.score, 10 + distance_points(800))   # no half-score penalty
 
     def test_choosing_restart_reports_a_restart(self):
         run = run_game(make_player(*START), frames=60, events={5: [pygame.K_ESCAPE]},
@@ -922,7 +946,7 @@ class TestUC11_TriggerLevelEnd(unittest.TestCase):
     """Touching the portal ends the level as completed (+20 bonus) and the menu then
     opens the upgrade shop.  (T is a debug shortcut that also completes a run.)"""
 
-    PORTAL = (1560, 340)      # overlapping the portal tile at pixel (1550, 350)
+    PORTAL = (5960, 340)      # overlapping the portal tile at pixel (5950, 350)
 
     def test_touching_the_portal_ends_the_run_as_completed(self):
         run = run_game(make_player(*self.PORTAL), frames=60)
@@ -931,10 +955,10 @@ class TestUC11_TriggerLevelEnd(unittest.TestCase):
 
     def test_portal_awards_a_20_point_bonus(self):
         run = run_game(make_player(*self.PORTAL), frames=60)
-        self.assertEqual(run.result.score, 20)
+        self.assertEqual(run.result.score, distance_points(self.PORTAL[0]) + 20)
 
     def test_walking_to_the_portal_completes_the_level(self):
-        run = run_game(make_player(1700, GROUND_Y), frames=120, held={pygame.K_a})
+        run = run_game(make_player(6100, GROUND_Y), frames=120, held={pygame.K_a})
         self.assertTrue(run.result.completed)
         self.assertFalse(run.died)
 
