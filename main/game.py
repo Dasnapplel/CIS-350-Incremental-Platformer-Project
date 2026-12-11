@@ -2,10 +2,11 @@
 
 import sys
 import pygame
-
 import settings
+from button import Button
 from player import Player
-from upgrades import get_asset_path
+import upgrades
+from upgrades import get_asset_path, load_gif_frames
 
 
 class Camera():
@@ -14,10 +15,15 @@ class Camera():
         self.camera_x = 0
         self.camera_y = 0
 
-    def update_camera(self, player_x, player_y):
-        """Updates camera offset based on player position"""
+    def update_camera(self, player_x, player_y, level_width=None, level_height=None):
         self.camera_x = player_x - (settings.WINDOW_WIDTH // 2)
         self.camera_y = player_y - (settings.WINDOW_HEIGHT // 2)
+        if level_width is not None:
+            max_x = max(0, level_width - settings.WINDOW_WIDTH)
+            self.camera_x = max(0, min(self.camera_x, max_x))
+        if level_height is not None:
+            max_y = max(0, level_height - settings.WINDOW_HEIGHT)
+            self.camera_y = max(0, min(self.camera_y, max_y))
 
 class Ghost:
     SPEED = 100
@@ -77,75 +83,99 @@ class Cannon:
         return CannonBall(ball_x, ball_y, direction)
 
 class RunResult: # this is to check whether the level was completed
-    def __init__(self, score, completed):
+    def __init__(self, score, completed, action="menu"):
         self.score = score
         self.completed = completed
+        self.action = action
 
+
+def _make_gameover_button(pos, label, font):
+    """Create a dark rounded button surface wrapped in a Button."""
+    surface = pygame.Surface((175, 48), pygame.SRCALPHA)
+    pygame.draw.rect(surface, (20, 20, 20), surface.get_rect(), border_radius=8)
+    pygame.draw.rect(surface, (255, 255, 255), surface.get_rect(), width=2, border_radius=8)
+    return Button(
+        image=surface,
+        pos=pos,
+        text_input=label,
+        font=font,
+        base_color="white",
+        hovering_color="yellow",
+    )
 
 def game_over(window, score, death):
-    """Renders game over screen"""
-    # Fade
+    # Capture frozen game frame so hover redraws don't darken the fade overlay
+    backdrop = window.copy()
     game_over_screen_fade = pygame.Surface((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
     game_over_screen_fade.fill((0, 0, 0))
     game_over_screen_fade.set_alpha(160)
+    backdrop.blit(game_over_screen_fade, (0, 0))
 
-    font = pygame.font.SysFont(None, 48)
+    center_x = settings.WINDOW_WIDTH // 2
+    center_y = settings.WINDOW_HEIGHT // 2
 
-    # Game Over Screen
-    window.blit(game_over_screen_fade, (0, 0))
+    rect = pygame.Rect(0, 0, 440, 250)
+    rect.center = (center_x, center_y)
+    pygame.draw.rect(backdrop, "yellow", rect, border_radius=10)
+    pygame.draw.rect(backdrop, "black", rect, width=3, border_radius=10)
 
-    rect = pygame.Rect(0, 0, (settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 3))
-    rect.center = ((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2))
-    pygame.draw.rect(window, "yellow", rect)
+    title_font = pygame.font.SysFont(None, 48)
+    score_font = pygame.font.SysFont(None, 40)
+    btn_font = pygame.font.SysFont(None, 30)
 
     if not death:
-        gameover = font.render("TIMES UP!", True, (0, 0, 0))
+        gameover = title_font.render("TIMES UP!", True, (0, 0, 0))
     else:
-        gameover = font.render("YOU DIED IDIOT", True, (0, 0, 0))
-
-    gameover_rect = gameover.get_rect(
-        center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2.5)))
+        gameover = title_font.render("YOU DIED IDIOT", True, (0, 0, 0))
+    gameover_rect = gameover.get_rect(center=(center_x, center_y - 75))
 
     if score > settings.HIGH_SCORE:
-        finscore = font.render(f"!!NEW HIGH Score: {score}", True, (255, 0, 0))
+        finscore = score_font.render(f"!!NEW HIGH Score: {score}", True, (255, 0, 0))
         settings.HIGH_SCORE = score
     else:
-        finscore = font.render(f"Score: {score}", True, (255, 0, 0))
-    finscore_rect = finscore.get_rect(
-        center=((settings.WINDOW_WIDTH // 2), (settings.WINDOW_HEIGHT // 2)))
+        finscore = score_font.render(f"Score: {score}", True, (255, 0, 0))
+    finscore_rect = finscore.get_rect(center=(center_x, center_y - 25))
 
-    window.blit(gameover, gameover_rect)
-    window.blit(finscore, finscore_rect)
+    backdrop.blit(gameover, gameover_rect)
+    backdrop.blit(finscore, finscore_rect)
 
-    continue_rect = pygame.Rect(0, 0, 180, 50)
-    continue_rect.center = (settings.WINDOW_WIDTH // 2, settings.WINDOW_HEIGHT * 3 // 4)
-    continue_font = pygame.font.SysFont(None, 32)
-    continue_text = continue_font.render("Continue", True, (0, 0, 0))
-    continue_text_rect = continue_text.get_rect(center=continue_rect.center)
-    end_time = pygame.time.get_ticks() + 5_000
+    restart_btn = _make_gameover_button((center_x - 105, center_y + 55), "Restart", btn_font)
+    shop_btn = _make_gameover_button((center_x + 105, center_y + 55), "Upgrade Shop", btn_font)
+
     clock = pygame.time.Clock()
+    while True:
+        mouse_pos = pygame.mouse.get_pos()
+        window.blit(backdrop, (0, 0))
 
-    while pygame.time.get_ticks() < end_time:
-        button_color = "#b68f40" if continue_rect.collidepoint(pygame.mouse.get_pos()) else "yellow"
-        pygame.draw.rect(window, button_color, continue_rect)
-        window.blit(continue_text, continue_text_rect)
-        pygame.display.flip()
+        for btn in (restart_btn, shop_btn):
+            btn.change_color(mouse_pos)
+            btn.update(window)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
-            if event.type == pygame.MOUSEBUTTONDOWN and continue_rect.collidepoint(event.pos):
-                return True
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if restart_btn.check_input(event.pos):
+                    return "restart"
+                if shop_btn.check_input(event.pos):
+                    return "shop"
 
+        pygame.display.flip()
         clock.tick(settings.FPS)
-
-    return False
 
 
 def main(player):
     """Core game loop"""
     pygame.init()
+
+    # Reset run state on the player for a fresh run / restart
+    player.position = pygame.Vector2(75, 500)
+    player.player.topleft = (75, 500)
+    player.vertical_velocity = 0
+    player.jumps = player.max_jumps
+    player.dash_time = 0
+    player.dash_cooldown = 0
 
     window = pygame.display.set_mode((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT))
     pygame.display.set_caption("cis350 incremental platformer")
@@ -188,6 +218,26 @@ def main(player):
     ghosts = []
     cannons = []
     cannon_balls = []
+
+    level_width = len(level[0]) * tile_size
+    level_height = len(level) * tile_size
+    max_camera_x = max(1, level_width - settings.WINDOW_WIDTH)
+    max_camera_y = max(1, level_height - settings.WINDOW_HEIGHT)
+
+    # Background GIF scaled proportionally (16:9 -> 1280x720) for distortion-free parallax scrolling
+    bg_width, bg_height = 1280, 720
+    bg_frames, bg_durations = load_gif_frames(
+        get_asset_path("neon_city_title_screen_loop.gif"),
+        (bg_width, bg_height),
+    )
+    frame_duration = bg_durations[0] if bg_durations and bg_durations[0] > 0 else 100
+
+    # Atmospheric dark-indigo gradient veil so foreground neon tiles, coins, and player stand out
+    bg_overlay = pygame.Surface((settings.WINDOW_WIDTH, settings.WINDOW_HEIGHT), pygame.SRCALPHA)
+    for y in range(settings.WINDOW_HEIGHT):
+        alpha = 110 + int(30 * (y / settings.WINDOW_HEIGHT))
+        pygame.draw.line(bg_overlay, (8, 6, 20, alpha), (0, y), (settings.WINDOW_WIDTH, y))
+
 
     # sprite
     METAL = pygame.image.load(get_asset_path("stone_andesite_smooth.png"))
@@ -238,7 +288,7 @@ def main(player):
 
     while running:
         dt = min(clock.tick(settings.FPS) / 1000, 0.05)
-        camera.update_camera(player.player.x, player.player.y)
+        camera.update_camera(player.player.x, player.player.y, level_width, level_height)
 
         player.dash_cooldown -= dt
         player.attack_cooldown -= dt
@@ -274,12 +324,12 @@ def main(player):
                     print("Blocked!")
 
                 if event.key == pygame.K_ESCAPE:
-                    game_over(window, score, False)
-                    running = False
+                    choice = game_over(window, score, False)
+                    return RunResult(score, choice == "shop", action=choice)
 
                 if event.key == pygame.K_t:
-                    game_over(window, score, False)
-                    return RunResult(score, True)
+                    choice = game_over(window, score, False)
+                    return RunResult(score, True, action=choice)
 
         # horiz movement
         # keeps track of the horizontal direction while dashing
@@ -309,8 +359,8 @@ def main(player):
             if player.player.colliderect(cannon_ball.rect):
                 cannon_balls.remove(cannon_ball)
                 if player.block_time <= 0:
-                    game_over(window, score, True)
-                    return RunResult((score // 2), False)
+                    choice = game_over(window, score, True)
+                    return RunResult((score // 2), False, action=choice)
                 continue
             if not world_bounds.colliderect(cannon_ball.rect):
                 cannon_balls.remove(cannon_ball)
@@ -324,8 +374,8 @@ def main(player):
                     ghosts.remove(ghost)
                     score += 20
                 else:
-                    game_over(window, score, True)
-                    return RunResult((score // 2), False)
+                    choice = game_over(window, score, True)
+                    return RunResult((score // 2), False, action=choice)
 
         # remove collected coins so eaach awards points only once per run
         for coin in coins[:]:
@@ -335,21 +385,31 @@ def main(player):
 
         for portal in portals:
             if player.player.colliderect(portal):
-                game_over(window, score, False)
-                return RunResult((score + 20), True) # Reach the portal and get 20 extra points, in the future implement bonuses on distance
+                choice = game_over(window, score, False)
+                return RunResult((score + 20), True, action=choice) # Reach the portal and get 20 extra points, in the future implement bonuses on distance
 
         for spike in spikes:
             if player.player.colliderect(spike):
-                game_over(window, score, True)
-                return RunResult((score // 2), False) # Die from spike and lose all the money you gained that session
+                choice = game_over(window, score, True)
+                return RunResult((score // 2), False, action=choice) # Die from spike and lose all the money you gained that session
 
         for lava in lavas:
             if player.player.colliderect(lava):
-                game_over(window, score, True)
-                return RunResult((score // 2), False) # Die from lava and lose all the money you gained.
+                choice = game_over(window, score, True)
+                return RunResult((score // 2), False, action=choice) # Die from lava and lose all the money you gained.
 
-        # draw the map and player
-        window.fill(settings.BACKGROUND)
+        # draw the parallax animated background + atmospheric veil, then map and player
+        current_time = pygame.time.get_ticks()
+        frame_index = (current_time // frame_duration) % len(bg_frames)
+
+        max_bg_x = bg_width - settings.WINDOW_WIDTH
+        max_bg_y = bg_height - settings.WINDOW_HEIGHT
+        h_travel = min(max_bg_x, round(max_camera_x * 0.45))
+        bg_x = -((max_bg_x - h_travel) // 2 + round((camera.camera_x / max_camera_x) * h_travel))
+        bg_y = -round((camera.camera_y / max_camera_y) * max_bg_y)
+
+        window.blit(bg_frames[frame_index], (bg_x, bg_y))
+        window.blit(bg_overlay, (0, 0))
 
         for coin in coins:
             screen_coin = coin.move(-camera.camera_x, -camera.camera_y)
@@ -399,21 +459,35 @@ def main(player):
             screen_cannon_ball = cannon_ball.rect.move(-camera.camera_x, -camera.camera_y)
             window.blit(CANNON_BALL, screen_cannon_ball)
 
+
         # Score and Time Remaining
-        score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
-        window.blit(score_text, (10, 10))
+        # score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
+        # window.blit(score_text, (10, 10))
 
         left_ms = max(0, end_time - pygame.time.get_ticks())
         seconds = (left_ms + 999) // 1000
 
         if left_ms == 0:
-            game_over(window, score, False)
-            return RunResult(score, False)
+            choice = game_over(window, score, False)
+            return RunResult(score, True, action=choice)
         else:
             time = seconds
 
-        time_text = time_font.render(f"Time: {time}", True, ("#b68f40"))
-        window.blit(time_text, (10, 30))
+        score_text = score_font.render(f"Score: {score}", True, ("#b68f40"))
+        time_text = time_font.render(f"Time: {seconds}", True, ("#b68f40"))
+
+        hud_pad_x, hud_pad_y = 10, 8
+        line_gap = 4
+        hud_width = max(score_text.get_width(), time_text.get_width()) + hud_pad_x * 2
+        hud_height = score_text.get_height() + time_text.get_height() + line_gap + hud_pad_y * 2
+
+        hud_bg = pygame.Surface((hud_width, hud_height), pygame.SRCALPHA)
+        pygame.draw.rect(hud_bg, (0, 0, 0, 160), hud_bg.get_rect(), border_radius=6)
+
+        hud_x, hud_y = 8, 8
+        window.blit(hud_bg, (hud_x, hud_y))
+        window.blit(score_text, (hud_x + hud_pad_x, hud_y + hud_pad_y))
+        window.blit(time_text, (hud_x + hud_pad_x, hud_y + hud_pad_y + score_text.get_height() + line_gap))
         pygame.display.flip()
 
     return RunResult(score, False)
@@ -421,4 +495,13 @@ def main(player):
 
 if __name__ == "__main__":
     player = Player(pygame.Rect(150, 250, 30, 30))
-    main(player)
+    upgrade_shop = upgrades.UpgradeWindow(0)
+    while True:
+        result = main(player)
+        upgrade_shop.points += result.score
+        if result.action == "restart":
+            continue
+        if result.action == "shop":
+            upgrades.upgrade_shop_main(upgrade_shop, player)
+            continue
+        break

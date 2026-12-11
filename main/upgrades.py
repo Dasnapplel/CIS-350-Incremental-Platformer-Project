@@ -1,16 +1,45 @@
 import os
 
 import pygame
+from PIL import Image, ImageSequence
 import settings
 import button
 from player import Player
 
 pygame.init()
 
+_gif_cache = {}
 
 def get_asset_path(filename):
     """Gets filepath"""
     return os.path.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"), filename)
+
+def load_gif_frames(filepath, target_size=None):
+    """Load all frames of an animated GIF and convert them to Pygame surfaces."""
+    cache_key = (os.path.abspath(filepath), target_size)
+    if cache_key in _gif_cache:
+        return _gif_cache[cache_key]
+
+    pil_img = Image.open(filepath)
+    frames = []
+    durations = []
+
+    for frame in ImageSequence.Iterator(pil_img):
+        frame_rgba = frame.convert("RGBA")
+        surface = pygame.image.fromstring(
+            frame_rgba.tobytes(), frame_rgba.size, frame_rgba.mode
+        )
+        if pygame.display.get_surface() is not None:
+            surface = surface.convert_alpha()
+
+        if target_size:
+            surface = pygame.transform.scale(surface, target_size)
+
+        frames.append(surface)
+        durations.append(frame.info.get("duration", 100))
+
+    _gif_cache[cache_key] = (frames, durations)
+    return frames, durations
 
 
 class UpgradeWindow:
