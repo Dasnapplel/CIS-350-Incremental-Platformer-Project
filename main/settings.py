@@ -1,4 +1,4 @@
-"""Module containing core game logic"""
+"""Module containing global variables"""
 
 # Colors
 BACKGROUND = (255, 255, 255)
