@@ -14,4 +14,4 @@ Double-space to double jump (if you have the upgrade)\
 Jump when next to a wall to wall jump (if you have the upgrade)\
 Shift to dash (if you have the upgrade)\
 H to attack (if you have the upgrade)\
-J to block (if you have the upgrade)\
+J to block (if you have the upgrade)
