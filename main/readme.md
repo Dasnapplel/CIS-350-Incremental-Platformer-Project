@@ -2,6 +2,10 @@
 
 ## An incremental platformer where you have 20 seconds to finish the level. You unlock upgrades as you keep dying.
 
+# How to play
+
+Run the mainmenu.py file.
+
 ## Controls
 
 W, A, S, D to move
